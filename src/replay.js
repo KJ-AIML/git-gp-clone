@@ -43,6 +43,7 @@ export class ReplayRecorder {
       speed: Number(state.speed.toFixed(1)),
       boost: state.boost > 0 ? 1 : 0,
       drift: state.drifting ? 1 : 0,
+      hit: state.hit > 0.15 ? 1 : 0,
     });
   }
 

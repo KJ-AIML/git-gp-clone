@@ -17,6 +17,7 @@ import {
 import { SoundEngine } from './audio.js';
 import { drawCalendarPreview, renderHud, formatLapTime } from './hud.js';
 import { RacingVFX } from './vfx.js';
+import { computeMonthlySplits, drawTelemetryChart } from './telemetry.js';
 
 // DOM refs
 const screenCanvas = document.getElementById('screen');
@@ -24,8 +25,22 @@ const hudCanvas = document.getElementById('hud');
 const landingEl = document.getElementById('landing');
 const finishModalEl = document.getElementById('finish-modal');
 const pauseModalEl = document.getElementById('pause-modal');
+const haModalEl = document.getElementById('ha-modal');
+const telemetryModalEl = document.getElementById('telemetry-modal');
+const replayBarEl = document.getElementById('replay-bar');
 const topbarEl = document.getElementById('topbar');
 const touchEl = document.getElementById('touch-controls');
+
+const telCanvas = document.getElementById('telemetry-canvas');
+const telTitle = document.getElementById('tel-title');
+const telKpis = document.getElementById('tel-kpis');
+const telSplits = document.getElementById('tel-splits');
+const telCursorInfo = document.getElementById('tel-cursor-info');
+
+const repPlayBtn = document.getElementById('rep-play');
+const repSlider = document.getElementById('rep-slider');
+const repTimeEl = document.getElementById('rep-time');
+const repSpeedBtn = document.getElementById('rep-speed');
 
 const userForm = document.getElementById('user-form');
 const userInput = document.getElementById('github-user');
@@ -149,6 +164,10 @@ let lastBeepCount = 0;
 let ghostReplay = null;
 let lastFinishedRecord = null;
 let replayPlayhead = 0;
+let replayPaused = false;
+let replaySpeed = 1.0;
+let selectedTelemetryFrame = null;
+let homeAwayState = null; // { homeHandle, awayHandle, leg: 1|2, leg1Time: number }
 
 // Input State
 const input = {
@@ -212,15 +231,29 @@ function showOverlay(which) {
   landingEl.classList.toggle('hidden', which !== 'menu');
   finishModalEl.classList.toggle('hidden', which !== 'finish');
   pauseModalEl.classList.toggle('hidden', which !== 'paused');
+  haModalEl?.classList.toggle('hidden', which !== 'homeaway');
+  telemetryModalEl?.classList.toggle('hidden', which !== 'telemetry');
+  replayBarEl?.classList.toggle('hidden', which !== 'replay');
   const inGame = which === 'race' || which === 'countdown' || which === 'replay';
   topbarEl.classList.toggle('hidden', !inGame);
   const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   touchEl.classList.toggle('hidden', !(inGame && isTouch && which !== 'replay'));
 }
 
-function startRace() {
+function startRace(startAtS = null) {
   sound.init();
   physState = createPhysicsState(currentTrack);
+  if (typeof startAtS === 'number') {
+    physState.s = Math.max(currentTrack.startS, Math.min(currentTrack.finishS - 20, startAtS));
+    physState.speed = 38.0; // Rolling corner practice entry!
+    physState.started = true;
+    recorder.reset();
+    vfx.resetSkids();
+    world?.setStartLightCount(-1);
+    mode = 'race';
+    showOverlay('race');
+    return;
+  }
   recorder.reset();
   vfx.resetSkids();
   countdownTimer = 3.1;
@@ -231,11 +264,15 @@ function startRace() {
   showOverlay('countdown');
 }
 
-function startReplayPlayback() {
+function startReplayPlayback(startTime = 0) {
   const rep = lastFinishedRecord || ghostReplay;
   if (!rep || !rep.frames.length) return;
   sound.init();
-  replayPlayhead = 0;
+  replayPlayhead = Math.max(0, Math.min(rep.lapTime, startTime));
+  replayPaused = false;
+  replaySpeed = 1.0;
+  if (repPlayBtn) repPlayBtn.textContent = 'Pause';
+  if (repSpeedBtn) repSpeedBtn.textContent = '1×';
   physState = createPhysicsState(currentTrack);
   physState.started = true;
   if (ghostCar) ghostCar.root.visible = false;
@@ -244,7 +281,36 @@ function startReplayPlayback() {
   showOverlay('replay');
 }
 
-function finishRace() {
+function openTelemetryModal() {
+  const rep = lastFinishedRecord || ghostReplay;
+  if (!rep || !currentTrack) return;
+  telTitle.textContent = `@${currentCalendar.handle} · ${formatLapTime(rep.lapTime)}`;
+  const km = (currentTrack.raceLength / 1000).toFixed(2);
+  telKpis.innerHTML = `
+    <div class="stat-box"><span class="micro-label">DISTANCE</span><strong>${km} km</strong></div>
+    <div class="stat-box"><span class="micro-label">TOP SPEED</span><strong>${Math.round(rep.topSpeed * 3.6)} km/h</strong></div>
+    <div class="stat-box"><span class="micro-label">BOOSTS</span><strong>${String(rep.boostCount || 0).padStart(2, '0')}</strong></div>
+    <div class="stat-box"><span class="micro-label">RAIL HITS</span><strong>${String(rep.railHits || 0).padStart(2, '0')}</strong></div>
+  `;
+  selectedTelemetryFrame = drawTelemetryChart(telCanvas, currentTrack, rep, 0.5);
+  if (selectedTelemetryFrame) {
+    telCursorInfo.textContent = `${Math.round(selectedTelemetryFrame.speed * 3.6)} km/h at ${formatLapTime(selectedTelemetryFrame.t)}`;
+  }
+
+  const splits = computeMonthlySplits(currentTrack, rep);
+  telSplits.innerHTML = '';
+  for (const sp of splits) {
+    const div = document.createElement('div');
+    div.className = 'split-cell';
+    div.innerHTML = `<span>${sp.label}</span><strong>${sp.duration.toFixed(2)}s</strong>`;
+    div.title = 'Click to jump into Replay at this month';
+    div.addEventListener('click', () => startReplayPlayback(sp.startT));
+    telSplits.appendChild(div);
+  }
+  showOverlay('telemetry');
+}
+
+async function finishRace() {
   mode = 'finish';
   recorder.capture(physState, true);
   const record = recorder.finalize(
@@ -260,9 +326,37 @@ function finishRace() {
     ghostReplay = record;
   }
 
-  finishBadge.textContent = isNewBest ? 'NEW TRACK RECORD' : 'CHEQUERED FLAG';
-  finishTimeEl.textContent = formatLapTime(record.lapTime);
-  finishMetaEl.textContent = `@${currentCalendar.handle} · ${(currentTrack.raceLength / 1000).toFixed(2)} km · ${record.boostCount} boosts · ${record.railHits} rail hits`;
+  // Handle Home & Away 2-Leg Challenge progression!
+  if (homeAwayState && homeAwayState.leg === 1) {
+    homeAwayState.leg1Time = record.lapTime;
+    homeAwayState.leg = 2;
+    finishBadge.textContent = `LEG 1 COMPLETE · HOME @${homeAwayState.homeHandle}`;
+    finishTimeEl.textContent = formatLapTime(record.lapTime);
+    finishMetaEl.textContent = `Next up: Away Leg @${homeAwayState.awayHandle}! Click "Race Ghost Again (R)" to start Leg 2.`;
+    statTopSpeed.textContent = `${Math.round(record.topSpeed * 3.6)} km/h`;
+    statBridges.textContent = String(currentTrack.crossings.length);
+    statPeak.textContent = `${currentCalendar.peakCount} commits`;
+    shareStatus.textContent = 'Preparing Leg 2 Away Track...';
+    sound.update(physState, false);
+    showOverlay('finish');
+    const awayCal = await fetchGitHubCalendar(homeAwayState.awayHandle);
+    loadTrackIntoScene(awayCal);
+    shareStatus.textContent = `Ready for Leg 2 (@${awayCal.handle}) — Press R or click Race Ghost Again!`;
+    return;
+  }
+
+  if (homeAwayState && homeAwayState.leg === 2) {
+    const total = homeAwayState.leg1Time + record.lapTime;
+    finishBadge.textContent = `HOME & AWAY AGGREGATE (${homeAwayState.homeHandle} + ${homeAwayState.awayHandle})`;
+    finishTimeEl.textContent = formatLapTime(total);
+    finishMetaEl.textContent = `Home: ${formatLapTime(homeAwayState.leg1Time)} + Away: ${formatLapTime(record.lapTime)}`;
+    homeAwayState = null;
+  } else {
+    finishBadge.textContent = isNewBest ? 'NEW TRACK RECORD' : 'CHEQUERED FLAG';
+    finishTimeEl.textContent = formatLapTime(record.lapTime);
+    finishMetaEl.textContent = `@${currentCalendar.handle} · ${(currentTrack.raceLength / 1000).toFixed(2)} km · ${record.boostCount} boosts · ${record.railHits} rail hits`;
+  }
+
   statTopSpeed.textContent = `${Math.round(record.topSpeed * 3.6)} km/h`;
   statBridges.textContent = String(currentTrack.crossings.length);
   statPeak.textContent = `${currentCalendar.peakCount} commits`;
@@ -515,9 +609,70 @@ function bindEvents() {
   document.getElementById('tb-audio').addEventListener('click', toggleAudio);
   document.getElementById('tb-restart').addEventListener('click', startRace);
 
-  document.getElementById('btn-retry').addEventListener('click', startRace);
-  document.getElementById('btn-watch-replay')?.addEventListener('click', startReplayPlayback);
+  document.getElementById('btn-retry').addEventListener('click', () => startRace());
+  document.getElementById('btn-race-data')?.addEventListener('click', openTelemetryModal);
+  document.getElementById('btn-watch-replay')?.addEventListener('click', () => startReplayPlayback(0));
   document.getElementById('btn-menu').addEventListener('click', openMenu);
+
+  // Home & Away 2-Leg Challenge controls
+  document.getElementById('btn-open-ha')?.addEventListener('click', () => showOverlay('homeaway'));
+  document.getElementById('btn-ha-close')?.addEventListener('click', () => showOverlay('menu'));
+  document.getElementById('ha-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const homeH = (document.getElementById('ha-home')?.value || 'sundaze').trim();
+    const awayH = (document.getElementById('ha-away')?.value || 'monsoon').trim();
+    homeAwayState = { homeHandle: homeH, awayHandle: awayH, leg: 1, leg1Time: 0 };
+    const homeCal = await fetchGitHubCalendar(homeH);
+    loadTrackIntoScene(homeCal);
+    startRace();
+  });
+
+  // Telemetry interactive scrubbing & Watch/Practice actions
+  document.getElementById('btn-tel-close')?.addEventListener('click', () => showOverlay('finish'));
+  document.getElementById('btn-tel-watch')?.addEventListener('click', () => {
+    startReplayPlayback(selectedTelemetryFrame ? selectedTelemetryFrame.t : 0);
+  });
+  document.getElementById('btn-tel-practice')?.addEventListener('click', () => {
+    startRace(selectedTelemetryFrame ? Math.max(currentTrack.startS, selectedTelemetryFrame.s - 35) : null);
+  });
+  const scrubTelemetry = (clientX) => {
+    const rep = lastFinishedRecord || ghostReplay;
+    if (!rep || !telCanvas) return;
+    const rect = telCanvas.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (clientX - rect.left - 46 * (rect.width / telCanvas.width)) / Math.max(1, rect.width - 62 * (rect.width / telCanvas.width))));
+    selectedTelemetryFrame = drawTelemetryChart(telCanvas, currentTrack, rep, frac);
+    if (selectedTelemetryFrame) {
+      telCursorInfo.textContent = `${Math.round(selectedTelemetryFrame.speed * 3.6)} km/h at ${formatLapTime(selectedTelemetryFrame.t)}`;
+    }
+  };
+  let scrubbingTel = false;
+  telCanvas?.addEventListener('pointerdown', (e) => { scrubbingTel = true; scrubTelemetry(e.clientX); });
+  window.addEventListener('pointermove', (e) => { if (scrubbingTel) scrubTelemetry(e.clientX); });
+  window.addEventListener('pointerup', () => { scrubbingTel = false; });
+
+  // Replay Scrubber Bar controls
+  repPlayBtn?.addEventListener('click', () => {
+    replayPaused = !replayPaused;
+    repPlayBtn.textContent = replayPaused ? 'Play' : 'Pause';
+  });
+  document.getElementById('rep-back')?.addEventListener('click', () => {
+    replayPlayhead = Math.max(0, replayPlayhead - 5.0);
+  });
+  repSlider?.addEventListener('input', () => {
+    const rep = lastFinishedRecord || ghostReplay;
+    if (!rep) return;
+    replayPlayhead = (Number(repSlider.value) / 1000) * rep.lapTime;
+  });
+  repSpeedBtn?.addEventListener('click', () => {
+    const speeds = [0.5, 1.0, 2.0];
+    replaySpeed = speeds[(speeds.indexOf(replaySpeed) + 1) % speeds.length];
+    repSpeedBtn.textContent = `${replaySpeed}×`;
+  });
+  document.getElementById('rep-exit')?.addEventListener('click', () => {
+    mode = 'finish';
+    sound.update(physState, false);
+    showOverlay('finish');
+  });
   document.getElementById('btn-share').addEventListener('click', async () => {
     if (!lastFinishedRecord) return;
     const hash = encodeRecordHash(lastFinishedRecord);
@@ -647,8 +802,14 @@ function animate() {
       if (physState.finished) finishRace();
     } else if (mode === 'replay') {
       const rep = lastFinishedRecord || ghostReplay;
-      replayPlayhead += dt;
+      if (!replayPaused) {
+        replayPlayhead += dt * replaySpeed;
+      }
       if (rep && replayPlayhead > rep.lapTime + 0.6) replayPlayhead = 0;
+      if (rep && repSlider && repTimeEl) {
+        repSlider.value = String(Math.round((Math.min(replayPlayhead, rep.lapTime) / Math.max(0.1, rep.lapTime)) * 1000));
+        repTimeEl.textContent = formatLapTime(replayPlayhead).slice(0, -2);
+      }
       const rf = sampleReplayAt(rep, replayPlayhead);
       if (rf) {
         physState.lapTime = replayPlayhead;
@@ -664,7 +825,7 @@ function animate() {
         physState.rpm = THREE.MathUtils.clamp((kmh % 38) / 38 * 0.7 + 0.28, 0.2, 0.98);
         currentSample = applyCarTransform(playerCar.root, currentTrack, rf.s, rf.lat, rf.yaw, 0);
         playerCar.updateVisuals(physState, elapsed, nightMix);
-        sound.update(physState, true);
+        sound.update(physState, !replayPaused);
       }
     } else {
       currentSample = currentTrack.sampleAt(physState.s);

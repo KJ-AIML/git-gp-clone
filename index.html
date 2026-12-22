@@ -96,7 +96,37 @@
             <div class="key-hint"><kbd>R</kbd> Restart</div>
             <div class="key-hint"><kbd>M</kbd> Audio</div>
           </div>
+
+          <div class="ha-banner">
+            <button type="button" class="btn-secondary ha-trigger" id="btn-open-ha">Race a Friend (Home &amp; Away)</button>
+            <span class="ha-hint">Two GitHub tracks · Combined 2-leg aggregate time</span>
+          </div>
         </main>
+      </div>
+    </div>
+
+    <!-- Home & Away 2-Player Challenge Modal -->
+    <div id="ha-modal" class="overlay hidden">
+      <div class="paper-shell ha-shell">
+        <span class="micro-label">HOME &amp; AWAY · 2-LEG CHALLENGE</span>
+        <h2>Race a Friend</h2>
+        <p class="subtitle">Drive your Home track first, then immediately attack your friend's Away track for a combined 2-leg time.</p>
+        <form id="ha-form" class="ha-form" autocomplete="off">
+          <div class="ha-inputs">
+            <div class="input-wrap">
+              <span class="input-prefix">HOME @</span>
+              <input id="ha-home" type="text" value="sundaze" placeholder="your-github" />
+            </div>
+            <div class="input-wrap">
+              <span class="input-prefix">AWAY @</span>
+              <input id="ha-away" type="text" value="monsoon" placeholder="friend-github" />
+            </div>
+          </div>
+          <div class="finish-actions">
+            <button type="submit" class="btn-primary">Start 2-Leg Challenge</button>
+            <button type="button" class="btn-ghost" id="btn-ha-close">Cancel</button>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -124,12 +154,52 @@
 
         <div class="finish-actions">
           <button type="button" class="btn-primary" id="btn-retry">Race Ghost Again (R)</button>
+          <button type="button" class="btn-secondary" id="btn-race-data">Race Data</button>
           <button type="button" class="btn-secondary" id="btn-watch-replay">Watch Replay</button>
           <button type="button" class="btn-secondary" id="btn-share">Copy #record Link</button>
           <button type="button" class="btn-ghost" id="btn-menu">Change Track</button>
         </div>
         <div class="status-line" id="share-status"></div>
       </div>
+    </div>
+
+    <!-- Race Data Telemetry Modal (matching git.gp's Speed vs Distance graph + Monthly Splits!) -->
+    <div id="telemetry-modal" class="overlay hidden">
+      <div class="paper-shell telemetry-shell">
+        <div class="brand-row">
+          <div>
+            <span class="micro-label">TELEMETRY · SPEED VS DISTANCE</span>
+            <h2 id="tel-title">Race Data</h2>
+          </div>
+          <button type="button" class="btn-ghost" id="btn-tel-close">Close</button>
+        </div>
+
+        <div class="tel-kpis" id="tel-kpis"></div>
+
+        <div class="tel-chart-wrap">
+          <canvas id="telemetry-canvas" width="600" height="210"></canvas>
+          <div class="tel-chart-actions">
+            <span class="mono-meta" id="tel-cursor-info">Click or drag graph to scrub lap</span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn-secondary" id="btn-tel-watch">Watch Here</button>
+              <button type="button" class="btn-primary" id="btn-tel-practice">Practice From Here</button>
+            </div>
+          </div>
+        </div>
+
+        <span class="micro-label">MONTHLY SECTOR SPLITS</span>
+        <div class="splits-grid" id="tel-splits"></div>
+      </div>
+    </div>
+
+    <!-- Replay Scrubber Bar during Watch Replay -->
+    <div id="replay-bar" class="replay-bar hidden">
+      <button type="button" class="tb-btn" id="rep-play">Pause</button>
+      <button type="button" class="tb-btn" id="rep-back">-5s</button>
+      <input type="range" id="rep-slider" min="0" max="1000" value="0" />
+      <span class="rep-time" id="rep-time">0:00.0</span>
+      <button type="button" class="tb-btn" id="rep-speed">1×</button>
+      <button type="button" class="tb-btn" id="rep-exit">Exit</button>
     </div>
 
     <!-- Pause Overlay -->

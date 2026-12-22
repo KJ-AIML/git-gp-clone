@@ -515,6 +515,145 @@ kbd {
   color: var(--jade);
 }
 
+.ha-banner {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ha-trigger {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.ha-hint {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.ha-shell {
+  max-width: 520px;
+}
+
+.ha-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+
+.ha-inputs input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13.5px;
+  color: var(--jade);
+  padding: 11px 4px;
+}
+
+.telemetry-shell {
+  max-width: 720px;
+}
+
+.tel-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tel-chart-wrap {
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 14px;
+}
+
+#telemetry-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+  cursor: crosshair;
+}
+
+.tel-chart-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.splits-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.split-cell {
+  background: var(--paper-warm);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+
+.split-cell:hover {
+  border-color: var(--jade);
+}
+
+.split-cell strong {
+  display: block;
+  color: var(--jade);
+  font-size: 12px;
+}
+
+.replay-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 122px;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(9, 41, 34, 0.88);
+  border: 1px solid rgba(252, 252, 249, 0.2);
+}
+
+.replay-bar.hidden {
+  display: none;
+}
+
+#rep-slider {
+  width: 220px;
+  accent-color: var(--lime);
+  cursor: pointer;
+}
+
+.rep-time {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11.5px;
+  color: var(--lime);
+  min-width: 52px;
+}
+
 @media (max-width: 640px) {
   .preset-grid {
     grid-template-columns: 1fr;
