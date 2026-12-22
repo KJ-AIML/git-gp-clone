@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>git.gp — Race your commits (Clone)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <canvas id="screen"></canvas>
+    <canvas id="hud"></canvas>
+
+    <!-- Landing Overlay -->
+    <div id="landing" class="overlay">
+      <div class="paper-shell">
+        <header class="brand-row">
+          <div class="wordmark" aria-label="git.gp">
+            <span class="wordmark-git">git</span><span class="wordmark-dot">.</span><span class="wordmark-gp">gp</span>
+          </div>
+          <span class="pill-tag">LOCAL CLONE · THREE.JS r180</span>
+        </header>
+
+        <main class="hero">
+          <h1>Your commits build the track.</h1>
+          <p class="subtitle">
+            Every active day extrudes into a skyscraper. 14+ day gaps carve harbour bays and suspension bridges.
+            3+ day streaks ignite overhead speed portals.
+          </p>
+
+          <form id="user-form" class="race-form" autocomplete="off">
+            <div class="input-wrap">
+              <span class="input-prefix">github.com/</span>
+              <input
+                id="github-user"
+                type="text"
+                placeholder="torvalds"
+                spellcheck="false"
+                aria-label="GitHub username"
+              />
+            </div>
+            <button type="submit" class="btn-primary" id="btn-race">
+              <span>Race</span>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </form>
+
+          <div class="status-line" id="status-line"></div>
+
+          <div class="preset-section">
+            <span class="micro-label">DEMO TRACKS</span>
+            <div class="preset-grid">
+              <button type="button" class="preset-card active" data-preset="0">
+                <div class="preset-top">
+                  <strong>City sprint</strong>
+                  <span class="mono-chip">sundaze</span>
+                </div>
+                <span class="preset-desc">37-day bridge bay · 54-commit peak tower</span>
+              </button>
+              <button type="button" class="preset-card" data-preset="1">
+                <div class="preset-top">
+                  <strong>Harbour run</strong>
+                  <span class="mono-chip">monsoon</span>
+                </div>
+                <span class="preset-desc">15-day coastal span · technical skyline</span>
+              </button>
+              <button type="button" class="preset-card" data-preset="2">
+                <div class="preset-top">
+                  <strong>Offshore</strong>
+                  <span class="mono-chip">offshore</span>
+                </div>
+                <span class="preset-desc">0 commits · pure open-ocean circuit</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="preview-strip">
+            <div class="preview-head">
+              <span class="micro-label">53×7 CONTRIBUTION CALENDAR PREVIEW</span>
+              <span class="mono-meta" id="calendar-stats">—</span>
+            </div>
+            <canvas id="calendar-preview" width="530" height="70"></canvas>
+          </div>
+
+          <div class="controls-bar">
+            <div class="key-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows Drive</div>
+            <div class="key-hint"><kbd>Shift</kbd> / <kbd>Space</kbd> Drift &amp; Charge Boost</div>
+            <div class="key-hint"><kbd>V</kbd> Camera</div>
+            <div class="key-hint"><kbd>N</kbd> Day/Night</div>
+            <div class="key-hint"><kbd>R</kbd> Restart</div>
+            <div class="key-hint"><kbd>M</kbd> Audio</div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Finish / Podium Overlay -->
+    <div id="finish-modal" class="overlay hidden">
+      <div class="paper-shell finish-shell">
+        <div class="finish-badge" id="finish-badge">CHEQUERED FLAG</div>
+        <h2 class="finish-time" id="finish-time">00:00.000</h2>
+        <p class="finish-meta" id="finish-meta">—</p>
+
+        <div class="finish-stats">
+          <div class="stat-box">
+            <span class="micro-label">TOP SPEED</span>
+            <strong id="stat-top-speed">0 km/h</strong>
+          </div>
+          <div class="stat-box">
+            <span class="micro-label">BRIDGES</span>
+            <strong id="stat-bridges">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="micro-label">PEAK TOWER</span>
+            <strong id="stat-peak">0 commits</strong>
+          </div>
+        </div>
+
+        <div class="finish-actions">
+          <button type="button" class="btn-primary" id="btn-retry">Race Ghost Again (R)</button>
+          <button type="button" class="btn-secondary" id="btn-watch-replay">Watch Replay</button>
+          <button type="button" class="btn-secondary" id="btn-share">Copy #record Link</button>
+          <button type="button" class="btn-ghost" id="btn-menu">Change Track</button>
+        </div>
+        <div class="status-line" id="share-status"></div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-modal" class="overlay hidden">
+      <div class="paper-shell pause-shell">
+        <span class="micro-label">PAUSED</span>
+        <h2>Race Suspended</h2>
+        <div class="finish-actions">
+          <button type="button" class="btn-primary" id="btn-resume">Resume (P)</button>
+          <button type="button" class="btn-secondary" id="btn-pause-restart">Restart (R)</button>
+          <button type="button" class="btn-ghost" id="btn-pause-menu">Track Select</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Quick Bar during Gameplay -->
+    <div id="topbar" class="topbar hidden">
+      <button type="button" class="tb-btn" id="tb-menu">Tracks</button>
+      <button type="button" class="tb-btn" id="tb-cam">Chase (V)</button>
+      <button type="button" class="tb-btn" id="tb-time">Day (N)</button>
+      <button type="button" class="tb-btn" id="tb-audio">SFX On (M)</button>
+      <button type="button" class="tb-btn" id="tb-restart">Reset (R)</button>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div class="touch-left">
+        <button type="button" class="touch-btn" id="touch-left">◀</button>
+        <button type="button" class="touch-btn" id="touch-right">▶</button>
+      </div>
+      <div class="touch-right">
+        <button type="button" class="touch-btn accent" id="touch-drift">DRIFT</button>
+        <button type="button" class="touch-btn primary" id="touch-gas">GAS</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
